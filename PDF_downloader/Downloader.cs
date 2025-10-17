@@ -1,7 +1,13 @@
-﻿namespace PDF_downloader
+﻿using PDF_downloader.Interfaces;
+
+namespace PDF_downloader
 {
-    internal class Downloader
+    public class Downloader
     {
+        private readonly IHttpService _httpService;
+        private readonly IFileService _fileService;
+        private readonly string _filePath;
+
         public string Name { get; set; }
         public string PdfUrl { get; set; }
         public string ReportHtmlUrl { get; set; }
@@ -9,7 +15,7 @@
         public bool Status { get; private set; }
         public bool LinkChoice { get; private set; }
 
-        public Downloader(string name, string pdfUrl, string reportHtmlUrl,string filePath)
+        public Downloader(string name, string pdfUrl, string reportHtmlUrl,string filePath, IHttpService httpService, IFileService fileService)
         {
             Name = name;
             PdfUrl = pdfUrl;
@@ -17,23 +23,24 @@
             IsDownloading = false;
             Status = false;
             LinkChoice = false;
+            _filePath = filePath;
+            _httpService = httpService;
+            _fileService = fileService;
         }
 
         public async Task Download()
         {
             IsDownloading = true;
-            string filePath = $"C:\\Users\\SPAC-O-2\\Desktop\\TestDownload\\{Name}.pdf";
 
             try
             {
-                using HttpClient client = new HttpClient();
-                using HttpResponseMessage response = await client.GetAsync(PdfUrl);
+                HttpResponseMessage response = await _httpService.GetAsync(PdfUrl);
                 response.EnsureSuccessStatusCode();
 
                 if (response.Content.Headers.ContentType?.MediaType == "application/pdf")
                 {
                     byte[] pdfBytes = await response.Content.ReadAsByteArrayAsync();
-                    await File.WriteAllBytesAsync(filePath, pdfBytes);
+                    await _fileService.WriteAllBytesAsync(_filePath, pdfBytes);
 
                     Status = true;
                     LinkChoice = true;
@@ -51,14 +58,14 @@
             {
                 if (!string.IsNullOrWhiteSpace(ReportHtmlUrl))
                 {
-                    using HttpClient client = new HttpClient();
-                    using HttpResponseMessage response = await client.GetAsync(ReportHtmlUrl);
+
+                    HttpResponseMessage response = await _httpService.GetAsync(ReportHtmlUrl);
                     response.EnsureSuccessStatusCode();
 
                     if (response.Content.Headers.ContentType?.MediaType == "application/pdf")
                     {
                         byte[] pdfBytes = await response.Content.ReadAsByteArrayAsync();
-                        await File.WriteAllBytesAsync(filePath, pdfBytes);
+                        await _fileService.WriteAllBytesAsync(_filePath, pdfBytes);
 
                         Status = true;
                         LinkChoice = false;

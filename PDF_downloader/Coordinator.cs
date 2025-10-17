@@ -1,21 +1,28 @@
 ﻿using ClosedXML.Excel;
+using DocumentFormat.OpenXml.Wordprocessing;
+using PDF_downloader.Interfaces;
+using PDF_downloader.Services;
 
 namespace PDF_downloader
 {
-    class Coordinator
+    public class Coordinator
     {
         
-        private string excelFilePath = "..\\..\\..\\GRI_2017_2020.xlsx";
+        public string excelFilePath = "..\\..\\..\\GRI_2017_2020.xlsx"; // was private
         public string linkfilepath {  get; set; }
+        public IHttpService HttpService { get; set; }
+        public IFileService FileService { get; set; }
 
-        public Coordinator()
+        public Coordinator(IHttpService http, IFileService file)
         {
+            HttpService = http;
+            FileService = file;
         }
 
         private List<Downloader> downloaders = new List<Downloader>();
         public async Task Coordinating()
         {
-            Console.Clear();
+            //Console.Clear();
             Console.WriteLine("Processing excel file");
             using (var workbook = new XLWorkbook(excelFilePath))
             {
@@ -46,33 +53,35 @@ namespace PDF_downloader
                     }
                 }
 
-                Console.Clear();
+                //Console.Clear();
                 Console.WriteLine("beginning downloads");
-
+                string filePath;
                 for (int row = 2; row <= range.RowCount(); row++)
                 {
                     var cellValueName = worksheet.Cell(row, cellValueNameNum).GetValue<string>();
                     var cellValuePdf = worksheet.Cell(row, cellValuePdfNum).GetValue<string>();
                     var cellValuereportHtml = worksheet.Cell(row, cellValuereportHtmlNum).GetValue<string>();
-                    this.downloaders.Add(new Downloader(cellValueName, cellValuePdf, cellValuereportHtml, linkfilepath));
+                    filePath = $"C:\\Users\\SPAC-O-5\\Desktop\\TestDownload\\{cellValueName}.pdf";
+
+                    this.downloaders.Add(new Downloader(cellValueName, cellValuePdf, cellValuereportHtml, filePath, HttpService, FileService));
                 }
             }
 
             
             const int batchSize = 10;
-            for (int i = 0; i < downloaders.Count; i += batchSize)
+            //for (int i = 0; i < downloaders.Count; i += batchSize) original version
+            for (int i = 0; i < 30; i += batchSize)
             {
-
                 var batch = downloaders.Skip(i).Take(batchSize).ToList();
                 var tasks = batch.Select(d => d.Download()).ToList();
                 await Task.WhenAll(tasks);
 
-                Console.Clear();
+                //Console.Clear();
                 Console.WriteLine($"Completed {Math.Min(i + batchSize, downloaders.Count)}/{downloaders.Count}");
             }
 
 
-            Console.Clear();
+            //Console.Clear();
             Console.WriteLine("Processing excel file");
             using (var workbook = new XLWorkbook())
             {
@@ -116,7 +125,7 @@ namespace PDF_downloader
                 }
                 workbook.SaveAs("..\\..\\..\\list_of_Downloads.xlsx");
             }
-                Console.Clear();
+                //Console.Clear();
                 Console.WriteLine("Work done");
         }
     }
